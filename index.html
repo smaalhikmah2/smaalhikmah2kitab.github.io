@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ngaji Interaktif: Fathul Qarib — Kitab al-Ṭahārah (Demo)</title>
+<style>
+  body{font-family: "Segoe UI", Roboto, "Noto Naskh Arabic", "Amiri", serif; padding:20px; line-height:1.8; background:#f7fafc; color:#111}
+  header{margin-bottom:18px}
+  h1{font-size:1.6rem}
+  .grid{display:grid;grid-template-columns:1fr 2fr;gap:18px}
+  .panel{background:#fff;border-radius:10px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+  .fa{font-weight:700;margin-bottom:6px}
+  .arab {direction:rtl; font-size:1.4rem; font-family:"Noto Naskh Arabic","Amiri", serif; word-spacing:8px; cursor:default}
+  .word {display:inline-block;padding:2px 6px;margin:0 2px;border-radius:6px}
+  .word:hover{background:rgba(0,0,0,0.03)}
+  .popup {
+    position:absolute;
+    z-index:9999;
+    background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(2,6,23,0.12);
+    min-width:190px;
+  }
+  .choice{display:block;padding:8px;border-radius:8px;margin:6px 0;cursor:pointer;border:1px solid transparent}
+  .choice:hover{background:#f1f5f9}
+  .choice.correct{background:#f0fff4;border-color:#b7f5c1}
+  .choice.wrong{background:#fff5f5;border-color:#f7b6b6}
+  .closeBtn{font-size:0.9rem;color:#64748b;cursor:pointer;margin-left:8px}
+  .section-title{font-weight:700;margin:8px 0 12px}
+  .fasks-list li{margin:6px 0}
+  footer{margin-top:16px;color:#475569;font-size:0.9rem}
+  /* small helper to ensure popup arrows/positioning */
+  .popup:after{content:"";position:absolute;width:12px;height:12px;background:#fff;border-left:1px solid #e2e8f0;border-top:1px solid #e2e8f0; transform:rotate(45deg);left:10px;top:-6px}
+  .hint{font-size:0.85rem;color:#64748b;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ngaji Interaktif — <span style="color:#0f172a">Fathul Qarib</span> (Kitab al-Ṭahārah) — Demo</h1>
+  <p class="hint">Klik kata Arab (berwarna) untuk latihan harakat. Pilih jawaban yang benar; jawaban benar jadi hijau, salah jadi merah.</p>
+</header>
+
+<div class="grid">
+  <div class="panel">
+    <div class="fa">Daftar Fasal (Kitab al-Ṭahārah)</div>
+    <ul class="fasks-list">
+      <li>أنواع المياه (Jenis-jenis air)</li>
+      <li>أقسام المياه (Pembagian air)</li>
+      <li>تطهير الجلود (Penyucian kulit)</li>
+      <li>النجاسات وإزالتها (Najis dan penghilangannya)</li>
+      <li>مبطلات الوضوء (Pembatal wudhu)</li>
+      <li>فروض الوضوء (Rukun wudhu)</li>
+      <li>سنن الوضوء (Sunnah wudhu)</li>
+      <li>التيمم (Tayamum)</li>
+      <li>الغسل (Ghusal)</li>
+      <li>المسح على الخفين (Mengusap khuf)</li>
+      <li>... (lainnya)</li>
+    </ul>
+    <p class="hint">Untuk menambah fasal lain: edit area teks arab di panel kanan dan tambahkan <code>&lt;section data-title="Judul"&gt;&lt;/section&gt;</code>.</p>
+  </div>
+
+  <div class="panel" id="contentPanel">
+    <div class="section-title">Contoh — Fasal: <em>أنواع المياه</em></div>
+
+    <!-- INI ADALAH TEMPAT TEKS ARAB. Ganti / tambahkan isi fasal lain di sini.
+         Untuk hasil terbaik, masukkan teks yang sudah lengkap tanda harakat (tashkeel). -->
+    <div id="fasa1" class="arab" data-title="أنواع المياه">
+      <!-- contoh teks bertashkeel (singkat) -->
+      اَلْمَاءُ طَاهِرٌ مُطَهِّرٌ، وَيُقْسَمُ إِلَى أَرْبَعَةِ أَنْوَاعٍ: طَهُورٌ مُطَهِّرٌ، طَهُورٌ غَيْرُ مُطَهِّرٍ، طَهُورٌ مَكْرُوهٌ لِلْبَدَنِ، وَمَاءٌ نَجِسٌ.
+    </div>
+
+    <div style="margin-top:12px;color:#475569;font-size:0.95rem">
+      Petunjuk cepat: klik kata yang ber-warna (setiap kata telah diproses otomatis). Popup pilihan akan muncul di dekat kata.
+    </div>
+  </div>
+</div>
+
+<!-- Popup container (diciptakan/diisi oleh JS) -->
+<div id="popupRoot"></div>
+
+<footer>
+  <div>Demo dibuat otomatis — Anda dapat menyalin file ini ke GitHub Pages untuk online gratis. Butuh bantuan deploy? Lihat langkah mudah dibawah.</div>
+</footer>
+
+<script>
+/*
+  Simple interactive per-word quiz:
+  - Memecah teks Arabic per kata (mengandalkan spasi).
+  - Untuk setiap kata, menyimpan "benar" = kata asli yang ada di teks.
+  - Membuat 3 distractor dengan variasi harakat (tashkeel) sederhana.
+  - Saat diklik, munculkan popup dengan 4 pilihan (acak). Pilihan yang dipilih berubah warna:
+      -> jika benar: kelas .correct
+      -> jika salah: kelas .wrong (dan tetap menandai yang benar juga)
+  - Popup otomatis menutup jika klik di luar.
+  NOTE: Untuk hasil optimal, masukkan teks yang sudah bertashkeel.
+*/
+
+const harakat = ['\u064E','\u0650','\u064F','\u0652','\u0651']; // fatha, kasra, damma, sukun, shadda
+// helper: strip tashkeel dari kata (sederhana)
+function stripTashkeel(s){
+  return s.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g,'');
+}
+// helper: add a haraka to last character
+function addHaraka(word, h){
+  const base = stripTashkeel(word);
+  if(!base) return word;
+  // place diacritic after last character (simple)
+  return base.slice(0,-1) + base.slice(-1) + h;
+}
+
+// 1) find all elements with class 'arab' and process
+document.querySelectorAll('.arab').forEach(container=>{
+  const raw = container.textContent.trim();
+  // split by spaces but keep punctuation attached; keep rtl direction
+  const parts = raw.split(/\s+/);
+  container.innerHTML = ''; // clear and build spans
+  parts.forEach((p, i)=>{
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.setAttribute('data-original', p);
+    span.textContent = p;
+    span.style.cursor = 'pointer';
+    // slight color to indicate clickable words
+    span.style.background = 'linear-gradient(90deg, rgba(15,23,42,0.03), rgba(255,255,255,0))';
+    span.addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      showPopupForWord(span);
+    });
+    container.appendChild(span);
+    // add space
+    container.appendChild(document.createTextNode(' '));
+  });
+});
+
+// close popups if click outside
+document.addEventListener('click', ()=>{ closePopup(); });
+
+function showPopupForWord(span){
+  closePopup();
+  const orig = span.getAttribute('data-original');
+  // generate options: one correct = orig, plus 3 distractors
+  const opts = new Set();
+  opts.add(orig);
+  // create distractors by applying random harakat patterns
+  let attempt=0;
+  while(opts.size<4 && attempt<20){
+    attempt++;
+    const h = harakat[Math.floor(Math.random()*harakat.length)];
+    const cand = addHaraka(orig, h);
+    if(cand !== orig) opts.add(cand);
+  }
+  // if not enough, add other simple variants
+  if(opts.size<4){
+    opts.add(orig.replace(/.$/, m=>m+m)); // silly duplicate last char
+  }
+  // shuffle options
+  const arr = Array.from(opts);
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+
+  // create popup DOM
+  const popup = document.createElement('div');
+  popup.className='popup';
+  popup.style.direction='rtl';
+  popup.setAttribute('data-for', orig);
+
+  arr.forEach(o=>{
+    const c = document.createElement('div');
+    c.className='choice';
+    c.textContent = o;
+    c.addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      // mark selection: if correct -> green, else red and also mark correct one green
+      if(o === orig){
+        c.classList.add('correct');
+      } else {
+        c.classList.add('wrong');
+        // find correct child and mark
+        const children = popup.querySelectorAll('.choice');
+        children.forEach(ch=>{
+          if(ch.textContent === orig) ch.classList.add('correct');
+        });
+      }
+      // disable further clicking
+      popup.querySelectorAll('.choice').forEach(ch=> ch.style.pointerEvents='none' );
+      // optionally color the word itself to indicate answered
+      if(o === orig) span.style.border = '1px solid #bbf7d0';
+      else span.style.border = '1px solid #fbcaca';
+    });
+    popup.appendChild(c);
+  });
+
+  // position popup near element (simple)
+  document.body.appendChild(popup);
+  const rect = span.getBoundingClientRect();
+  // prefer above the word if space, otherwise below
+  const top = (rect.top - popup.offsetHeight - 12);
+  if(top > 6){
+    popup.style.top = (window.scrollY + rect.top - popup.offsetHeight - 10) + 'px';
+  } else {
+    popup.style.top = (window.scrollY + rect.bottom + 8) + 'px';
+  }
+  popup.style.left = Math.max(8, window.scrollX + rect.left - 20) + 'px';
+
+  // close on outside click is handled globally; stopPropagation to keep open
+  popup.addEventListener('click', (e)=> e.stopPropagation());
+  // small close button
+  const closeBtn = document.createElement('div');
+  closeBtn.className='closeBtn';
+  closeBtn.textContent='✕';
+  closeBtn.style.position='absolute';
+  closeBtn.style.right='8px';
+  closeBtn.style.top='6px';
+  closeBtn.style.cursor='pointer';
+  closeBtn.addEventListener('click', (e)=>{ e.stopPropagation(); closePopup(); });
+  popup.appendChild(closeBtn);
+}
+
+function closePopup(){
+  document.querySelectorAll('.popup').forEach(p=>p.remove());
+}
+
+</script>
+</body>
+</html>
